@@ -1,6 +1,6 @@
 # Sentiment → Action Agent (Arabic + English)
 
-Turns customer feedback into **responsible business action**. A fine-tuned multilingual sentiment model triages incoming messages. Claude (on Amazon Bedrock) turns each likely complaint into a structured action plan. A deterministic policy engine decides which actions run automatically, which wait for a person, and which are blocked. Every decision is written to an audit log.
+Turns customer feedback into **responsible business action**. A fine-tuned multilingual sentiment model triages incoming messages. Claude (via the Claude API or Amazon Bedrock) turns each likely complaint into a structured action plan. A deterministic policy engine decides which actions run automatically, which wait for a person, and which are blocked. Every decision is written to an audit log.
 
 ```
 feedback ──► sentiment model ──► P(negative) ≥ 0.25? ──► Claude planner ──► policy engine ──► executor
@@ -41,13 +41,14 @@ pip install -r requirements.txt
 
 pytest                                      # 11 tests: policy rules, approvals, audit log, routing
 python scripts/train_sentiment.py           # ~4 min on an M2; writes models/sentiment + results/
-AWS_PROFILE=<your-profile> AWS_REGION=us-east-2 \
-  python scripts/run_agent.py data/sample_feedback.jsonl
+export ANTHROPIC_API_KEY=...        # Claude API, or instead:
+# export AWS_PROFILE=<profile> AWS_REGION=us-east-2   # Claude on Amazon Bedrock
+python scripts/run_agent.py data/sample_feedback.jsonl
 ```
 
 The agent asks for approval in the terminal before every refund or customer-facing send. Each run writes `runs/<timestamp>/` containing `plans.json`, `outbox.jsonl` (what was executed), `audit_log.jsonl` (every decision with reasons) and `summary.json`.
 
-**Requirements:** AWS credentials with Bedrock access to `anthropic.claude-opus-5-5`. If that model declines a request, the client retries on `anthropic.claude-opus-4-8` (set via `PLANNER_MODEL` / `PLANNER_FALLBACK_MODEL`).
+**Requirements:** either an Anthropic API key (uses `claude-opus-5-5`, with server-side fallback if a request is declined), or AWS credentials with Bedrock access to `anthropic.claude-opus-5-5` (falls back client-side to `anthropic.claude-opus-4-8`). The provider is picked automatically; override it with `LLM_PROVIDER=anthropic|bedrock` and `PLANNER_MODEL`.
 
 ## Project layout
 
@@ -57,7 +58,7 @@ The agent asks for approval in the terminal before every refund or customer-faci
 | `scripts/train_sentiment.py` | Fine-tune and compare against the TF-IDF baseline |
 | `sentiment_action/classifier.py` | Inference with the fine-tuned model |
 | `sentiment_action/schemas.py` | `ActionPlan` / `ProposedAction` structured output |
-| `sentiment_action/planner.py` | Claude on Bedrock: feedback → `ActionPlan` |
+| `sentiment_action/planner.py` | Claude (API or Bedrock): feedback → `ActionPlan` |
 | `sentiment_action/policy.py` | Auto / needs approval / blocked rules |
 | `sentiment_action/executor.py` | Sandboxed execution: outbox + audit log |
 | `sentiment_action/pipeline.py` | End-to-end flow and run summary |
@@ -70,4 +71,4 @@ The agent asks for approval in the terminal before every refund or customer-faci
 
 ## Tech
 
-Python · Hugging Face Transformers · PyTorch (Apple MPS) · scikit-learn · Anthropic SDK (Claude on Amazon Bedrock) · Pydantic · pytest
+Python · Hugging Face Transformers · PyTorch (Apple MPS) · scikit-learn · Anthropic SDK (Claude API / Amazon Bedrock) · Pydantic · pytest

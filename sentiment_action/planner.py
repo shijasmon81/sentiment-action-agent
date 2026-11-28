@@ -1,7 +1,8 @@
 """LLM planner: turns one piece of negative feedback into a structured ActionPlan.
 
-Runs Claude on Amazon Bedrock. AWS credentials come from the standard chain
-(AWS_PROFILE / ~/.aws), never from code.
+Runs Claude through the Claude API when ANTHROPIC_API_KEY is set, otherwise
+through Amazon Bedrock (AWS credentials from the standard chain: AWS_PROFILE / ~/.aws).
+Credentials are never read from code or config files in this repo.
 """
 from __future__ import annotations
 
@@ -12,8 +13,10 @@ from anthropic import AnthropicBedrockMantle, BetaRefusalFallbackMiddleware
 
 from .schemas import ActionPlan
 
-MODEL = os.environ.get("PLANNER_MODEL", "anthropic.claude-opus-5-5")
-FALLBACK_MODEL = os.environ.get("PLANNER_FALLBACK_MODEL", "anthropic.claude-opus-4-8")
+PROVIDER = os.environ.get("LLM_PROVIDER") or ("anthropic" if os.environ.get("ANTHROPIC_API_KEY") else "bedrock")
+_DEFAULT_MODEL = {"anthropic": "claude-opus-5-5", "bedrock": "anthropic.claude-opus-5-5"}
+MODEL = os.environ.get("PLANNER_MODEL", _DEFAULT_MODEL[PROVIDER])
+BEDROCK_FALLBACK_MODEL = os.environ.get("PLANNER_FALLBACK_MODEL", "anthropic.claude-opus-4-8")
 
 SYSTEM_PROMPT = """You are the customer-experience operations agent for a services company in Saudi Arabia \
 that serves customers in Arabic and English.
@@ -41,13 +44,22 @@ class PlanningError(RuntimeError):
     pass
 
 
-def make_client() -> anthropic.AnthropicBedrockMantle:
+def make_client():
+    if PROVIDER == "anthropic":
+        return anthropic.Anthropic()  # reads ANTHROPIC_API_KEY
     return AnthropicBedrockMantle(
         aws_region=os.environ.get("AWS_REGION", "us-east-2"),
         aws_profile=os.environ.get("AWS_PROFILE"),
-        # If the main model declines a request, retry it on the fallback model
-        middleware=[BetaRefusalFallbackMiddleware([{"model": FALLBACK_MODEL}])],
+        # Bedrock has no server-side fallback: if the main model declines, retry on the fallback model
+        middleware=[BetaRefusalFallbackMiddleware([{"model": BEDROCK_FALLBACK_MODEL}])],
     )
+
+
+def _fallback_kwargs() -> dict:
+    # On the Claude API, a declined request is re-run server-side on a suitable fallback model
+    if PROVIDER == "anthropic":
+        return {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+    return {}
 
 
 def plan_actions(client, feedback: str, sentiment: str, sentiment_confidence: float) -> ActionPlan:
@@ -58,6 +70,7 @@ def plan_actions(client, feedback: str, sentiment: str, sentiment_confidence: fl
         thinking={"type": "adaptive"},
         output_config={"effort": "medium"},
         output_format=ActionPlan,
+        **_fallback_kwargs(),
         messages=[{
             "role": "user",
             "content": (
