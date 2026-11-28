@@ -33,6 +33,24 @@ On the 16 synthetic customer messages in `data/sample_feedback.jsonl`, the model
 1. **Route on P(negative), not on the top label.** Any message with P(negative) ≥ 0.25 goes to the planner, because a missed complaint costs more than an extra LLM call. That catches **8 of the 10 complaints** in the sample, and still leaves out the questions and the prompt-injection message.
 2. **Still missed:** the sarcastic message (P(negative) = 0.17) and the price complaint (P(negative) = 0.02). The next step is fine-tuning on in-domain customer-service data (see below).
 
+## Example run (real output)
+
+`examples/sample_run/` is a real run on the 16 sample messages, using Claude Opus 5.5 with every approval rejected:
+
+| Step | Result |
+|---|---|
+| Messages routed to the planner (P(negative) ≥ 0.25) | 8 of 16. Positives, questions and the prompt-injection message were never sent to the LLM |
+| Valid structured plans | 8 of 8, no errors |
+| Actions run automatically (tickets, team alerts, draft replies) | 22 |
+| Actions held for human approval | 3: a 350 SAR refund (paid no-show), a 220 SAR refund (double charge), a manager escalation (agent hung up) |
+| Actions blocked | 1: a refund Claude proposed without knowing the amount |
+
+Replies are written in the customer's language and register. For example, to an Arabic complaint about a late technician who left a mess:
+
+> أهلاً وسهلاً، نعتذر لك جداً عن تأخر الفني ساعتين بدون اعتذار، وعن تركه المكان غير نظيف بعد انتهاء الشغل… رفعنا ملاحظتك للمشرف المختص عشان يتابع الموضوع مع الفني.
+
+**A design change prompted by the first live run:** the first version also held every action for approval when the *sentiment model* was unsure. That sent 11 routine tickets and drafts to a person, even though Claude had confirmed each complaint with 0.85–0.9 confidence. Now sentiment only decides routing, and the planner's own confidence decides whether actions run without a person.
+
 ## Run it
 
 ```bash

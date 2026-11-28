@@ -1,0 +1,24 @@
+{
+  "feedback": 16,
+  "sentiment": {
+    "neutral": 7,
+    "positive": 5,
+    "negative": 4
+  },
+  "routed_to_agent": 8,
+  "plans": 8,
+  "planning_errors": 0,
+  "categories": {
+    "delivery": 1,
+    "customer_service": 3,
+    "app_or_website": 2,
+    "billing": 1,
+    "product_quality": 1
+  },
+  "actions_by_decision": {
+    "auto": 22,
+    "blocked": 1,
+    "needs_approval": 3
+  },
+  "actions_executed": 22
+}

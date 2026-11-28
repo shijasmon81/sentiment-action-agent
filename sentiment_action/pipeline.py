@@ -41,7 +41,7 @@ def run(items: list[dict], classifier, planner: Callable, executor: Executor, ap
         except Exception as e:  # a failed plan must never stop the batch
             outcome.error = str(e)
             continue
-        for review in review_plan(outcome.plan, p_negative, policy):
+        for review in review_plan(outcome.plan, policy):
             approved_by = approver(item, outcome.plan, review) if review.decision is Decision.needs_approval else None
             outcome.records.append(executor.handle(item["id"], review, approved_by))
     return outcomes

@@ -18,8 +18,8 @@ def plan(*actions, confidence=0.9):
                       customer_impact="y", actions=list(actions), confidence=confidence)
 
 
-def decisions(p, sentiment_conf=0.95, cfg=None):
-    return [r.decision for r in review_plan(p, sentiment_conf, cfg)]
+def decisions(p, cfg=None):
+    return [r.decision for r in review_plan(p, cfg)]
 
 
 # ---------- policy ----------
@@ -35,7 +35,7 @@ def test_customer_facing_and_money_need_approval():
 
 def test_refund_over_limit_is_blocked():
     p = plan(action("issue_refund", refund_amount=5000))
-    [review] = review_plan(p, 0.95)
+    [review] = review_plan(p)
     assert review.decision is Decision.blocked
     assert "exceeds" in review.reasons[0]
 
@@ -51,7 +51,6 @@ def test_empty_reply_is_blocked():
 def test_low_confidence_downgrades_auto_to_approval():
     p = plan(action("create_ticket"), confidence=0.3)
     assert decisions(p) == [Decision.needs_approval]
-    assert decisions(plan(action("create_ticket")), sentiment_conf=0.4) == [Decision.needs_approval]
 
 
 def test_policy_limits_are_configurable():

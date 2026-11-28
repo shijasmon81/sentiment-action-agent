@@ -23,8 +23,7 @@ class PolicyConfig:
     auto_actions: frozenset = frozenset({ActionType.create_ticket, ActionType.notify_team, ActionType.draft_reply})
     max_refund: float = 500.0          # refunds above this are blocked; anything above 0 needs approval
     min_plan_confidence: float = 0.6   # below this, every action needs approval
-    min_sentiment_confidence: float = 0.6  # P(negative) below this -> every action needs approval
-    route_threshold: float = 0.25          # P(negative) at or above this -> send to the planner
+    route_threshold: float = 0.25      # P(negative) at or above this -> send to the planner
 
 
 @dataclass
@@ -34,7 +33,7 @@ class Review:
     reasons: list[str] = field(default_factory=list)
 
 
-def review_plan(plan: ActionPlan, sentiment_confidence: float, cfg: PolicyConfig | None = None) -> list[Review]:
+def review_plan(plan: ActionPlan, cfg: PolicyConfig | None = None) -> list[Review]:
     cfg = cfg or PolicyConfig()
     reviews = []
     for action in plan.actions:
@@ -53,13 +52,11 @@ def review_plan(plan: ActionPlan, sentiment_confidence: float, cfg: PolicyConfig
         if action.type in (ActionType.send_reply, ActionType.draft_reply) and not (action.reply_text or "").strip():
             decision, reasons = Decision.blocked, ["reply action has no reply text"]
 
-        if decision is Decision.auto:
-            if plan.confidence < cfg.min_plan_confidence:
-                decision = Decision.needs_approval
-                reasons.append(f"plan confidence {plan.confidence:.2f} is below {cfg.min_plan_confidence}")
-            if sentiment_confidence < cfg.min_sentiment_confidence:
-                decision = Decision.needs_approval
-                reasons.append(f"sentiment confidence {sentiment_confidence:.2f} is below {cfg.min_sentiment_confidence}")
+        # Sentiment only decides routing; once the planner has read the message, its own
+        # confidence is the better signal for whether to act without a person.
+        if decision is Decision.auto and plan.confidence < cfg.min_plan_confidence:
+            decision = Decision.needs_approval
+            reasons.append(f"plan confidence {plan.confidence:.2f} is below {cfg.min_plan_confidence}")
 
         reviews.append(Review(action, decision, reasons))
     return reviews
