@@ -2,16 +2,21 @@
 
 Runs Claude through the Claude API when ANTHROPIC_API_KEY is set, otherwise
 through Amazon Bedrock (AWS credentials from the standard chain: AWS_PROFILE / ~/.aws).
-Credentials are never read from code or config files in this repo.
+Credentials come from the environment or a git-ignored .env file, never from code.
 """
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import anthropic
 from anthropic import AnthropicBedrockMantle, BetaRefusalFallbackMiddleware
+from dotenv import load_dotenv
 
 from .schemas import ActionPlan
+
+# Optional local secrets file (git-ignored): ANTHROPIC_API_KEY=... or AWS_PROFILE=...
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 PROVIDER = os.environ.get("LLM_PROVIDER") or ("anthropic" if os.environ.get("ANTHROPIC_API_KEY") else "bedrock")
 _DEFAULT_MODEL = {"anthropic": "claude-opus-5-5", "bedrock": "anthropic.claude-opus-5-5"}

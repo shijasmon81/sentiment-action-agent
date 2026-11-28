@@ -41,7 +41,7 @@ pip install -r requirements.txt
 
 pytest                                      # 11 tests: policy rules, approvals, audit log, routing
 python scripts/train_sentiment.py           # ~4 min on an M2; writes models/sentiment + results/
-export ANTHROPIC_API_KEY=...        # Claude API, or instead:
+export ANTHROPIC_API_KEY=...        # Claude API (or put it in a git-ignored .env file), or instead:
 # export AWS_PROFILE=<profile> AWS_REGION=us-east-2   # Claude on Amazon Bedrock
 python scripts/run_agent.py data/sample_feedback.jsonl
 ```
