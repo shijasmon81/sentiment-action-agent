@@ -1,0 +1,9 @@
+torch>=2.2
+transformers>=4.44
+datasets>=2.20
+accelerate
+scikit-learn
+pandas
+anthropic[bedrock]>=0.70
+pydantic>=2
+pytest
